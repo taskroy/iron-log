@@ -308,11 +308,6 @@ body.busy::before{content:"";position:fixed;top:0;left:0;height:3px;width:40%;ba
 .bt{display:flex;gap:2px}
 @media(max-width:600px){.board li{grid-template-columns:30px auto minmax(0,1fr)}.bt{grid-column:3}}
 @media(prefers-reduced-motion:reduce){body.busy::before{animation:none;width:100%;opacity:.5}}
-.rest{position:fixed;left:50%;transform:translateX(-50%);top:calc(10px + env(safe-area-inset-top));z-index:30;background:var(--iron);color:#fff;border-radius:14px;padding:8px 10px 8px 16px;display:flex;align-items:center;gap:8px;box-shadow:0 8px 26px rgba(0,0,0,.3);max-width:calc(100% - 24px)}
-.rest[hidden]{display:none}
-.rest b{font-family:"Barlow Condensed",sans-serif;font-size:30px;min-width:3.2ch}
-.rest .btn.ghost{color:#fff;border-color:#555;min-height:38px;padding:0 10px}
-.rest.done{background:var(--green)}.rest.done .btn{background:#fff;color:#151515;border-color:#fff}
 .notefld{margin:6px 0 4px}.notefld textarea{font:inherit;font-size:16px;width:100%;border:1.5px solid var(--line);border-radius:8px;padding:10px 12px;background:var(--bg);color:var(--ink);resize:vertical}
 .notefld textarea:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 .snote{margin:0 0 8px;font-style:italic;color:var(--mute)}
@@ -672,20 +667,6 @@ function restNote(code){
   return `<p class="restnote ${tone}">${esc(m)}${x>0?` <span>−${40*x} XP so far.</span>`:''}</p>`;
 }
 
-/* ---------- rest timer (starts when a set is ticked) ---------- */
-let RT=null;
-const restLen=()=>Math.min(300,Math.max(30,+LS.get('ironlog-rest')||90));
-function restBox(){let b=$('#rest');if(!b){b=document.createElement('div');b.id='rest';b.setAttribute('role','timer');b.setAttribute('aria-live','off');document.body.appendChild(b)}return b}
-function startRest(){stopRest();RT={end:Date.now()+restLen()*1000,iv:0};const b=restBox();b.className='rest';
-  b.innerHTML='<span>Rest</span><b id="rest-t"></b><button class="btn ghost sm" data-act="restm" aria-label="15 seconds less">−15s</button><button class="btn ghost sm" data-act="restp" aria-label="15 seconds more">+15s</button><button class="btn ghost sm" data-act="restx">Skip</button>';
-  b.hidden=false;RT.iv=setInterval(tickRest,250);tickRest()}
-function tickRest(){if(!RT)return;const left=Math.ceil((RT.end-Date.now())/1000),t=$('#rest-t');
-  if(left>0){if(t)t.textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');return}
-  clearInterval(RT.iv);RT=null;const b=restBox();b.className='rest done';b.innerHTML='<b>Rest over</b><span>Next set!</span><button class="btn sm" data-act="restx">OK</button>';
-  try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}}
-function stopRest(){if(RT){clearInterval(RT.iv);RT=null}const b=$('#rest');if(b)b.hidden=true}
-function bumpRest(d){LS.set('ironlog-rest',Math.min(300,Math.max(30,restLen()+d)));if(RT){RT.end=Math.max(Date.now()+5000,RT.end+d*1000);tickRest()}}
-
 /* ---------- personal bests ---------- */
 function bestsOf(code){const m={};
   for(const s of sessOf(code).slice().reverse())for(const e of s.ex||[]){const bw=!(e.sets||[]).some(z=>+z[0]>0);
@@ -808,8 +789,7 @@ function renderActive(a){
   <label class="fld notefld">Notes (optional)<textarea id="d-note" rows="2" maxlength="500" placeholder="How did it feel? Anything to remember next time?">${esc(D.note||'')}</textarea></label>
   <div class="finish"><span id="live">${liveText()}</span><button class="btn ghost" data-act="discard">${ed?'Cancel edit':'Discard'}</button><button class="btn" data-act="finish">${ed?'Save changes':'Finish &amp; save'}</button></div></section>`;
 }
-function draftSession(d){const s=draftToSession_(d);s.code=d.code;s.id=d.sid;s.t=d.t0||Date.now();s.date=d.date||TODAY;s.note=d.note||'';
-  if(!d.editId)s.dur=Math.max(1,Math.min(600,Math.round(((d.u||Date.now())-(d.t0||Date.now()))/60000)));return s}
+function draftSession(d){const s=draftToSession_(d);s.code=d.code;s.id=d.sid;s.t=d.t0||Date.now();s.date=d.date||TODAY;s.note=d.note||'';return s}
 async function finish(){
   const s=draftSession(D),ed=!!D.editId;
   const ex=s.ex.filter(e=>e.sets.length);
@@ -824,7 +804,7 @@ async function finish(){
 
 function sessItem(s,showWho){
   const cm=cmin(s),tg=s.target&&+s.target.min>0?s.target:null;
-  return `<details class="sess"><summary><span class="d">${esc(nice(s.date))}</span>${showWho?`<b>${esc(nameOf(String(s.code)))}</b>`:''}<b>${esc(s.day)}</b><span class="mute">${(s.ex||[]).length?`${s.ex.length} exercise${s.ex.length>1?'s':''}`:''}${+s.dur?` · ${s.dur} min`:''}${cm?`${(s.ex||[]).length?' · ':''}${cm} min cardio`:''}${tg&&cm<+tg.min?' · <span class="miss">skipped planned cardio</span>':''}</span></summary>
+  return `<details class="sess"><summary><span class="d">${esc(nice(s.date))}</span>${showWho?`<b>${esc(nameOf(String(s.code)))}</b>`:''}<b>${esc(s.day)}</b><span class="mute">${(s.ex||[]).length?`${s.ex.length} exercise${s.ex.length>1?'s':''}`:''}${cm?`${(s.ex||[]).length?' · ':''}${cm} min cardio`:''}${tg&&cm<+tg.min?' · <span class="miss">skipped planned cardio</span>':''}</span></summary>
    ${s.note?`<p class="snote">“${esc(s.note)}”</p>`:''}<ul>${(s.cardio||[]).map(c=>`<li><b>Cardio</b><span>${esc(cTxt(c))}, ${esc(whenTxt(c.when))}</span></li>`).join('')}${(s.ex||[]).map(e=>`<li><b>${esc(e.n)}</b><span>${esc(setsText(e.sets))}</span></li>`).join('')}</ul>
    <div class="row"><button class="btn ghost sm" data-act="editsess" data-id="${esc(s.id)}">Edit</button><button class="btn ghost sm danger" data-act="del" data-id="${esc(s.id)}">Delete</button></div></details>`;
 }
@@ -1069,10 +1049,7 @@ document.addEventListener('click',async ev=>{
   const b=ev.target.closest('[data-act]');if(!b)return;
   const act=b.dataset.act,i=+b.dataset.i,j=+b.dataset.j,id=b.dataset.id,code=b.dataset.code;
   switch(act){
-    case 'logout':stopRest();logout();break;
-    case 'restm':bumpRest(-15);break;
-    case 'restp':bumpRest(15);break;
-    case 'restx':stopRest();break;
+    case 'logout':logout();break;
     case 'resettest':if(confirm2(b,'Tap again to reset')){MDB=mockDb();LS.set('ironlog-test-db4',MDB);if(AUTH){await run('load')}render();toast('Test data reset.')}break;
     case 'resume':cur=D.code;LS.set('ironlog-who',cur);render();break;
     case 'hrange':H.range=+b.dataset.v;renderHistory();break;
@@ -1096,13 +1073,13 @@ document.addEventListener('click',async ev=>{
       const a=A(),s={id:newId_(),code:a.code,date:TODAY,t:Date.now(),planId:'',di:-1,day:'Cardio',ex:[],cardio:[c]};
       if(await run('saveSession',{session:s},`Saved ${cTxt(c)}.`)){C=null;render()}break}
     case 'rmcardio':D.cardio.splice(i,1);saveDraft();renderActive(A());break;
-    case 'tick':{const e=D.ex[i],r=e.rows[j];if(!r.done){if(r.r==='')r.r=String(e.ph||'');if(r.w===''){const rc=recommend(sessOf(D.code),e);if(rc.w!=='')r.w=fmt(rc.w)}}r.done=!r.done;if(r.done)startRest();saveDraft();renderActive(A());break}
+    case 'tick':{const e=D.ex[i],r=e.rows[j];if(!r.done){if(r.r==='')r.r=String(e.ph||'');if(r.w===''){const rc=recommend(sessOf(D.code),e);if(rc.w!=='')r.w=fmt(rc.w)}}r.done=!r.done;saveDraft();renderActive(A());break}
     case 'addset':{const rows=D.ex[i].rows,l=rows[rows.length-1];rows.push({w:l?l.w:'',r:'',done:false});saveDraft();renderActive(A());break}
     case 'rmset':D.ex[i].rows.pop();saveDraft();renderActive(A());break;
     case 'rmex':D.ex.splice(i,1);saveDraft();renderActive(A());break;
     case 'addex':{const n=$('#newex').value.trim();if(!n)return;D.ex.push(mkEx(sessOf(D.code),defsFor(n)));saveDraft();renderActive(A());break}
-    case 'discard':if(D.editId||confirm2(b,'Tap again to discard')){stopRest();const was=D;D=null;LS.del(draftKey());clearTimeout(syncT);if(!was.editId)call({action:'clearDraft',auth:AUTH,code:was.code}).catch(()=>{});render()}break;
-    case 'finish':stopRest();finish();break;
+    case 'discard':if(D.editId||confirm2(b,'Tap again to discard')){const was=D;D=null;LS.del(draftKey());clearTimeout(syncT);if(!was.editId)call({action:'clearDraft',auth:AUTH,code:was.code}).catch(()=>{});render()}break;
+    case 'finish':finish();break;
     case 'del':if(confirm2(b,'Tap again to delete')){if(await run('deleteSession',{id},'Workout deleted.'))render()}break;
     case 'rmlib':if(confirm2(b,'Remove?')){if(await run('removeExercise',{n:b.dataset.n},'Removed from the list.'))render()}break;
     case 'invite':copyInvite(code);break;
